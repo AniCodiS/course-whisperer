@@ -5,12 +5,13 @@ import com.freeuni.coursewhisperer.data.enums.ESchool;
 import com.freeuni.coursewhisperer.data.enums.ESemester;
 import com.freeuni.coursewhisperer.data.mapper.SubjectMapper;
 import com.freeuni.coursewhisperer.service.SubjectService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.security.Principal;
 import java.util.List;
 
-@CrossOrigin(origins = "http://localhost:3000")
 @RestController
 @RequestMapping("/api/subject")
 public class SubjectController {
@@ -29,7 +30,7 @@ public class SubjectController {
     }
 
     @PostMapping("/create")
-    public ResponseEntity<SubjectDTO> createSubject(@RequestBody SubjectDTO subjectDTO) {
+    public ResponseEntity<SubjectDTO> createSubject(@RequestBody @Valid SubjectDTO subjectDTO) {
         var res = subjectMapper.modelToDto(subjectService.createSubject(subjectMapper.dtoToModel(subjectDTO)));
         return ResponseEntity.ok(res);
     }
@@ -41,16 +42,16 @@ public class SubjectController {
                                                         @RequestParam(required = false) Integer creditScore,
                                                         @RequestParam(required = false)  String lecturer,
                                                         @RequestParam(required = false) ESemester semester) {
-        var res = subjectService.search(subjectName.equals("") ? null : subjectName, code, schoolName, creditScore, lecturer, semester).stream().map(subjectMapper::modelToDto).toList();
+        var res = subjectService.search(subjectName, code, schoolName, creditScore, lecturer, semester).stream().map(subjectMapper::modelToDto).toList();
         return ResponseEntity.ok(res);
     }
 
     @GetMapping("/choose")
-    public ResponseEntity<List<SubjectDTO>> chooseSubjects(@RequestParam(required = false) String username,
+    public ResponseEntity<List<SubjectDTO>> chooseSubjects(Principal principal,
                                                            @RequestParam(required = false) ESchool schoolName,
                                                            @RequestParam(required = false) Integer creditScore,
                                                            @RequestParam(required = false) ESemester semester) {
-        var res = subjectService.chooseSubject(username, schoolName, creditScore, semester).stream().map(subjectMapper::modelToDto).toList();
+        var res = subjectService.chooseSubject(principal.getName(), schoolName, creditScore, semester).stream().map(subjectMapper::modelToDto).toList();
         return ResponseEntity.ok(res);
     }
 

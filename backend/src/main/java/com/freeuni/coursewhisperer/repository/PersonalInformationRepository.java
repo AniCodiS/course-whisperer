@@ -5,9 +5,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface PersonalInformationRepository extends AbstractRepository<PersonalInformationEntity, Long> {
-    boolean existsByEmail(String email);
+    PersonalInformationEntity findByUserUsername(String username);
 
-    PersonalInformationEntity findByEmail(String email);
-
-    void deleteByEmail(String email);
+    void deleteByUserUsername(String username);
 }

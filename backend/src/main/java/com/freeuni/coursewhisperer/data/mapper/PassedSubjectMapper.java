@@ -20,6 +20,7 @@ public interface PassedSubjectMapper extends AbstractMapper<PassedSubjectEntity,
     @Named(value = "modelToDto")
     PassedSubjectDTO modelToDto(PassedSubject passedSubject);
 
+    @Override
     @Named(value = "dtoToModel")
-    PassedSubject modelToDto(PassedSubjectDTO passedSubjectDTO);
+    PassedSubject dtoToModel(PassedSubjectDTO passedSubjectDTO);
 }

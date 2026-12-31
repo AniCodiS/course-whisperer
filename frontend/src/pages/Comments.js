@@ -1,51 +1,45 @@
 import React, {useEffect, useState} from "react";
-import axios from 'axios';
+import api, {errorMessage, getUsername} from '../api';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {faTrashAlt} from '@fortawesome/free-solid-svg-icons';
 
 
 const Comments = ({postId, isOpen}) => {
-    const username = localStorage.getItem("username");
+    const username = getUsername();
     const [comments, setComments] = useState([]);
     const [content, setContent] = useState('');
 
     const getComments = async () => {
         try {
-            const response = await axios.get(`http://localhost:8081/api/comment/${postId}/all`);
+            const response = await api.get(`/comment/${postId}/all`);
             setComments(response.data);
         } catch (error) {
-            alert(error.response.messageDiscription)
+            alert(errorMessage(error))
         }
     };
 
     const addComment = async () => {
         try {
-            const response = await axios.put(`http://localhost:8081/api/post/${postId}`, null, {
+            const response = await api.put(`/post/${postId}`, null, {
                 params: {
-                    username,
                     comment: content
                 }
             });
-            console.log(content)
             if (response.status === 200) {
                 setComments([...comments, response.data]);
                 setContent('');
             }
         } catch (error) {
-            alert(error.response.messageDiscription)
+            alert(errorMessage(error))
         }
     };
 
     const deleteComment = async (id) => {
         try {
-            await axios.delete(`http://localhost:8081/api/comment/remove/${id}`, {
-                params: {
-                    username,
-                }
-            });
+            await api.delete(`/comment/remove/${id}`);
             setComments(comments.filter((comment) => comment.id !== id));
         } catch (error) {
-            alert(error.response.messageDiscription);
+            alert(errorMessage(error));
         }
     };
 
@@ -81,9 +75,8 @@ const Comments = ({postId, isOpen}) => {
                     overflowX: 'hidden'
                 }}>
                     {comments.map((comment) => (
-                        <div style={{display: 'flex', alignItems: 'center', width: '100%'}}>
+                        <div key={comment.id} style={{display: 'flex', alignItems: 'center', width: '100%'}}>
                             <div
-                                key={comment.id}
                                 style={{
                                     backgroundColor: 'white',
                                     border: '1px solid #2DAA94',

@@ -1,5 +1,6 @@
 package com.freeuni.coursewhisperer.data.api.dto;
 
+import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -12,10 +13,8 @@ import java.time.LocalDateTime;
 @Setter
 @Getter
 public class StudyGroupDTO {
+    @NotBlank
+    private String groupName;
     private String subjectName;
     private LocalDateTime meetingTime;
-    private String groupName;
-    private Integer currentMemberCount;
-    private Integer maxMemberCount;
-    private String creatorUsername;
 }

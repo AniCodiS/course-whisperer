@@ -1,5 +1,6 @@
 package com.freeuni.coursewhisperer.data.api.dto;
 
+import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -7,9 +8,11 @@ import lombok.Setter;
 
 @AllArgsConstructor
 @NoArgsConstructor
-@Setter
 @Getter
-public class DeleteStudyGroupDTO {
-    private String groupName;
-    private String creatorUsername;
+@Setter
+public class LoginDTO {
+    @NotBlank
+    private String username;
+    @NotBlank
+    private String password;
 }

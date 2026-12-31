@@ -1,18 +1,16 @@
 import React, {useEffect, useState} from 'react';
+import {useNavigate} from 'react-router-dom';
 import '../styles/ChooseSubjects.css';
-import axios from "axios";
+import api, {errorMessage} from '../api';
 
 const ChooseSubjects = () => {
+    const navigate = useNavigate();
     const [subjects, setSubjects] = useState([]);
     const [subjectName, setSubjectName] = useState("");
     const [schoolName, setSchoolName] = useState("");
     const [lecturer, setLecturer] = useState("");
     const [semester, setSemester] = useState("");
     const [creditScore, setCreditScore] = useState("");
-    const [windowSize, setWindowSize] = useState({
-        width: window.innerWidth,
-        height: window.innerHeight,
-    });
 
     const semesterTypes = [
         {name: 'Semester', value: ''},
@@ -21,34 +19,13 @@ const ChooseSubjects = () => {
         {name: 'BOTH', value: 'BOTH'}
     ];
 
-    const username = localStorage.getItem("username");
-
-    const handleResize = () => {
-        setWindowSize({
-            width: window.innerWidth,
-            height: window.innerHeight,
-        });
-    };
-
-    useEffect(() => {
-        window.addEventListener('resize', handleResize);
-        return () => {
-            window.removeEventListener('resize', handleResize);
-        };
-    }, []);
-
-
     useEffect(() => {
         const getSubjects = async () => {
             try {
-                const response = await axios.get('http://localhost:8081/api/subject/all', {
-                    params: {
-                        username
-                    }
-                })
+                const response = await api.get('/subject/all')
                 setSubjects(response.data)
             } catch (error) {
-                alert(error.response.data.messageDescription);
+                alert(errorMessage(error));
             }
         }
         getSubjects();
@@ -57,7 +34,7 @@ const ChooseSubjects = () => {
 
     const searchData = async () => {
         try {
-            const response = await axios.get('http://localhost:8081/api/subject/search', {
+            const response = await api.get('/subject/search', {
                 params: {
                     subjectName,
                     schoolName,
@@ -74,7 +51,7 @@ const ChooseSubjects = () => {
             setSemester("");
             setCreditScore("");
         } catch (error) {
-            alert(error.response.data.messageDescription);
+            alert(errorMessage(error));
         }
     };
 
@@ -95,11 +72,10 @@ const ChooseSubjects = () => {
         await searchData();
     };
 
-    const handleChoice = async (username) => {
+    const handleChoice = async () => {
         try {
-            const response = await axios.get(`http://localhost:8081/api/subject/choose`, {
+            const response = await api.get(`/subject/choose`, {
                 params: {
-                    username: username,
                     schoolName,
                     creditScore,
                     semester
@@ -107,12 +83,12 @@ const ChooseSubjects = () => {
             });
             setSubjects(response.data);
         } catch (error) {
-            alert(error.response.data.messageDescription);
+            alert(errorMessage(error));
         }
     };
 
     const routeChange = () => {
-        window.location.href = 'http://localhost:3000/homepage';
+        navigate('/homepage');
     }
 
     return (
@@ -164,7 +140,7 @@ const ChooseSubjects = () => {
                         cursor: 'pointer',
                     }}> Search
                     </button>
-                    <button onClick={() => handleChoice(username)} style={{
+                    <button onClick={() => handleChoice()} style={{
                         backgroundColor: '#2DAA944F',
                         border: "none",
                         borderRadius: 32,

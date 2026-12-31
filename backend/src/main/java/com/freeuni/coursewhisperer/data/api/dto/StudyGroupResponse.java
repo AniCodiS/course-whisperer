@@ -1,33 +1,21 @@
 package com.freeuni.coursewhisperer.data.api.dto;
 
+import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
 
+@AllArgsConstructor
+@NoArgsConstructor
 @Setter
 @Getter
 public class StudyGroupResponse {
-
+    private String groupName;
     private String subjectName;
     private LocalDateTime meetingTime;
-    private String groupName;
+    private String creatorUsername;
     private Integer currentMemberCount;
     private Integer maxMemberCount;
-    private String errorMessage;
-
-    public StudyGroupResponse() {
-    }
-
-    public StudyGroupResponse(String subjectName, LocalDateTime meetingTime, String groupName, Integer currentMemberCount, Integer maxMemberCount) {
-        this.subjectName = subjectName;
-        this.meetingTime = meetingTime;
-        this.groupName = groupName;
-        this.currentMemberCount = currentMemberCount;
-        this.maxMemberCount = maxMemberCount;
-    }
-
-    public StudyGroupResponse(String errorMessage) {
-        this.errorMessage = errorMessage;
-    }
 }

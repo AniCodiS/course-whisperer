@@ -1,43 +1,28 @@
 package com.freeuni.coursewhisperer.config;
 
-import io.swagger.v3.oas.models.*;
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
-import io.swagger.v3.oas.models.security.*;
-import org.springdoc.core.models.GroupedOpenApi;
-import org.springframework.context.annotation.*;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class SwaggerConfig {
 
-    @Bean
-    public GroupedOpenApi apiGroup() {
-        return GroupedOpenApi
-                .builder()
-                .group("Api")
-                .pathsToMatch("/**")
-                .build();
-    }
+    private static final String BEARER = "bearerAuth";
 
     @Bean
     public OpenAPI apiInfo() {
-//        final String securitySchemeName = "bearerAuth";
         return new OpenAPI()
-//                .addSecurityItem(new SecurityRequirement().addList(securitySchemeName))
-//                .components(
-//                        new Components()
-//                                .addSecuritySchemes(securitySchemeName,
-//                                        new SecurityScheme()
-//                                                .name(securitySchemeName)
-//                                                .type(SecurityScheme.Type.HTTP)
-//                                                .scheme("bearer")
-//                                                .bearerFormat("JWT")
-//                                )
-//                )
-                .info(
-                        new Info()
-                                .title("Course Whisperer - Core Service API")
-                                .description("Rest API docs for course whisperer core service")
-                                .version("0.0.1")
-                );
+                .addSecurityItem(new SecurityRequirement().addList(BEARER))
+                .components(new Components().addSecuritySchemes(BEARER, new SecurityScheme()
+                        .type(SecurityScheme.Type.HTTP)
+                        .scheme("bearer")
+                        .bearerFormat("JWT")))
+                .info(new Info()
+                        .title("Course Whisperer API")
+                        .version("0.0.1"));
     }
 }

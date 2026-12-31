@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import {useNavigate} from 'react-router-dom';
+import api, {errorMessage} from '../api';
 import '../styles/StudyGroups.css';
 
 const StudyGroups = () => {
+    const navigate = useNavigate();
     const [studyGroups, setStudyGroups] = useState([]);
     const [newGroupName, setNewGroupName] = useState('');
     const [newGroupTiming, setNewGroupTiming] = useState('');
@@ -15,62 +17,47 @@ const StudyGroups = () => {
 
     const fetchStudyGroups = async () => {
         try {
-            let url = 'http://localhost:8081/api/study-group/all';
-            if (filterSubject) {
-                url = `http://localhost:8081/api/study-group/filter?subjectName=${filterSubject}`;
-            }
-            const response = await axios.get(url);
+            const response = filterSubject
+                ? await api.get('/study-group/filter', {params: {subjectName: filterSubject}})
+                : await api.get('/study-group/all');
             setStudyGroups(response.data);
         } catch (error) {
-            console.error('Error fetching study groups:', error);
+            alert(errorMessage(error));
         }
     };
 
     const handleCreateGroup = async event => {
         event.preventDefault();
         try {
-            const username = localStorage.getItem('username');
-
-            const response = await axios.post('http://localhost:8081/api/study-group/create', {
+            const response = await api.post('/study-group/create', {
                 subjectName: newGroupSubject,
-                meetingTime: newGroupTiming,
-                groupName: newGroupName,
-                creatorUsername: username
+                meetingTime: newGroupTiming || null,
+                groupName: newGroupName
             });
             setStudyGroups([...studyGroups, response.data]);
             setNewGroupName('');
             setNewGroupTiming('');
             setNewGroupSubject('');
         } catch (error) {
-            console.error('Error creating study group:', error);
+            alert(errorMessage(error));
         }
     };
 
     const handleJoinGroup = async (groupName) => {
         try {
-            const username = localStorage.getItem('username');
-            await axios.post('http://localhost:8081/api/study-group-member/create', {
-                groupName: groupName,
-                memberUsername: username
-            });
+            await api.post('/study-group-member/join', {groupName});
             fetchStudyGroups();
         } catch (error) {
-            console.error('Error joining study group:', error);
+            alert(errorMessage(error));
         }
     };
 
     const handleLeaveGroup = async (groupName) => {
         try {
-            const username = localStorage.getItem('username');
-            await axios.delete('http://localhost:8081/api/study-group-member/delete', {
-                data: {
-                    groupName: groupName,
-                    memberUsername: username
-                }
-            });
+            await api.post('/study-group-member/leave', {groupName});
             fetchStudyGroups();
         } catch (error) {
-            console.error('Error leaving study group:', error);
+            alert(errorMessage(error));
         }
     };
 
@@ -83,7 +70,7 @@ const StudyGroups = () => {
     };
 
     const routeChange = () => {
-        window.location.href = 'http://localhost:3000/homepage';
+        navigate('/homepage');
     }
 
     return (
@@ -96,6 +83,7 @@ const StudyGroups = () => {
                         <input
                             type="text"
                             id="newGroupName"
+                            required
                             value={newGroupName}
                             onChange={event => setNewGroupName(event.target.value)}
                         />
@@ -103,7 +91,7 @@ const StudyGroups = () => {
                     <div className="input-group">
                         <label htmlFor="newGroupTiming">Meeting Time:</label>
                         <input
-                            type="text"
+                            type="datetime-local"
                             id="newGroupTiming"
                             value={newGroupTiming}
                             onChange={event => setNewGroupTiming(event.target.value)}
@@ -133,10 +121,11 @@ const StudyGroups = () => {
             <div className="groups-list">
                 <h2>Study Groups</h2>
                 {studyGroups.map(group => (
-                    <div key={group.id} className="group-item">
+                    <div key={group.groupName} className="group-item">
                         <h3>{group.groupName}</h3>
                         <p>Subject: {group.subjectName}</p>
-                        <p>Meeting Time: {new Date(group.meetingTime).toLocaleString()}</p>
+                        <p>Meeting Time: {group.meetingTime ? new Date(group.meetingTime).toLocaleString() : 'not set'}</p>
+                        <p>Members: {group.currentMemberCount} / {group.maxMemberCount}</p>
                         <button onClick={() => handleJoinGroup(group.groupName)}>Join</button>
                         <button onClick={() => handleLeaveGroup(group.groupName)}>Leave</button>
                     </div>

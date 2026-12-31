@@ -6,4 +6,6 @@ import java.util.List;
 
 public interface CommentRepository extends AbstractRepository<CommentEntity, Long> {
     List<CommentEntity> getAllByPostId(Long postId);
+
+    void deleteByPostId(Long postId);
 }

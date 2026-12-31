@@ -14,6 +14,18 @@ public final class ExceptionFactory {
         return badRequest("gpa.courses.empty", "Courses list is empty");
     }
 
+    public static CourseWhispererException postIsEmpty() {
+        return badRequest("post.is.empty", "A post cannot be empty");
+    }
+
+    public static CourseWhispererException subjectNotFound() {
+        return notFound("subject.not.found", "Subject not found");
+    }
+
+    public static CourseWhispererException gradeIsNotValid() {
+        return badRequest("grade.is.not.valid", "The grade has to be A, B, C, D, E or F");
+    }
+
     public static CourseWhispererException commentIsEmpty() {
         return badRequest("comment.is.empty", "Cannot add empty comment");
     }
@@ -46,6 +58,18 @@ public final class ExceptionFactory {
         return notFound("personal.information.not.found", "Personal information not found");
     }
 
+    public static CourseWhispererException wrongCredentials() {
+        return unauthorized("wrong.credentials", "Wrong username or password");
+    }
+
+    public static CourseWhispererException postNotFound() {
+        return notFound("post.not.found", "Post not found");
+    }
+
+    public static CourseWhispererException commentNotFound() {
+        return notFound("comment.not.found", "Comment not found");
+    }
+
     public static CourseWhispererException UserNotFound() {
         return notFound("user.not.found", "User not found");
     }
@@ -67,7 +91,7 @@ public final class ExceptionFactory {
     }
 
     public static CourseWhispererException StudyGroupNotYours() {
-        return forbidden("study.group.not.yours", "You are not a member of this study group");
+        return forbidden("study.group.not.yours", "Only the creator can change this study group");
     }
 
     public static CourseWhispererException NoStudyGroupMembersPresent() {
@@ -75,7 +99,7 @@ public final class ExceptionFactory {
     }
 
     public static CourseWhispererException StudyGroupMemberNotFound() {
-        return conflict("study.group.member.not.found", "Study group member not found");
+        return notFound("study.group.member.not.found", "Study group member not found");
     }
 
     public static CourseWhispererException StudyGroupWithNameNotFound() {
@@ -95,7 +119,8 @@ public final class ExceptionFactory {
     }
 
     public static CourseWhispererException NotValidPassword() {
-        return notFound("password.not.valid", "Password is not valid");
+        return badRequest("password.not.valid", "The password needs 8 to 72 characters with an uppercase letter, "
+                + "a lowercase letter, a digit and a special character");
     }
 
     public static CourseWhispererException EmailAlreadyExists() {
@@ -127,7 +152,7 @@ public final class ExceptionFactory {
     }
 
     public static CourseWhispererException commentIsNotYours() {
-        return badRequest("comment.is.not.yours", "Cannot update comment that is not done by you");
+        return forbidden("comment.is.not.yours", "This comment is not yours");
     }
 
     public static CourseWhispererException parametersAreNotValid() {
@@ -135,7 +160,7 @@ public final class ExceptionFactory {
     }
 
     public static CourseWhispererException resourceIsNotYours() {
-        return badRequest("resource.is.not.yours", "You are trying to access to the resource that does not belong to you");
+        return forbidden("resource.is.not.yours", "You are trying to access to the resource that does not belong to you");
     }
 
     public static CourseWhispererException containsOddWords() {
@@ -190,7 +215,7 @@ public final class ExceptionFactory {
                 transParamsMap.put(params[i], params[++i]);
             }
         }
-        return new CourseWhispererException("course.whisperer" + key, message, status, transParamsMap);
+        return new CourseWhispererException("course.whisperer." + key, message, status, transParamsMap);
     }
 
 }

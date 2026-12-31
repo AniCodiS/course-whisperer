@@ -1,112 +1,86 @@
 package com.freeuni.coursewhisperer.service;
 
-import com.freeuni.coursewhisperer.data.api.dto.PassedSubjectDTO;
 import com.freeuni.coursewhisperer.data.entity.PassedSubjectEntity;
+import com.freeuni.coursewhisperer.data.entity.SubjectEntity;
 import com.freeuni.coursewhisperer.data.enums.EGrade;
 import com.freeuni.coursewhisperer.data.mapper.PassedSubjectMapper;
 import com.freeuni.coursewhisperer.data.model.PassedSubject;
-import com.freeuni.coursewhisperer.data.model.Subject;
 import com.freeuni.coursewhisperer.exception.ExceptionFactory;
 import com.freeuni.coursewhisperer.repository.PassedSubjectRepository;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.Cache;
-import org.springframework.cache.CacheManager;
+import com.freeuni.coursewhisperer.repository.SubjectRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
-@Slf4j
-public class PassedSubjectService extends AbstractService<PassedSubjectEntity, Long, PassedSubject, PassedSubjectDTO> {
+public class PassedSubjectService {
 
     private final PassedSubjectRepository passedSubjectRepository;
-    private final PassedSubjectMapper passedSubjectMapper;
-    private final CacheManager cacheManager;
-
+    private final SubjectRepository subjectRepository;
+    private final PassedSubjectMapper mapper;
 
     public PassedSubjectService(PassedSubjectRepository passedSubjectRepository,
-                                PassedSubjectMapper passedSubjectMapper, CacheManager cacheManager) {
-        super(passedSubjectRepository, passedSubjectMapper, PassedSubjectEntity.class);
+                                SubjectRepository subjectRepository,
+                                PassedSubjectMapper mapper) {
         this.passedSubjectRepository = passedSubjectRepository;
-        this.passedSubjectMapper = passedSubjectMapper;
-        this.cacheManager = cacheManager;
+        this.subjectRepository = subjectRepository;
+        this.mapper = mapper;
     }
 
-    public List<PassedSubject> getPassesSubjects(String username) {
-        return passedSubjectMapper.entityToModel(passedSubjectRepository.findByUsernameAndGrade(username, EGrade.F));
+    /** Codes of the subjects with a grade better than F. */
+    public Set<String> getPassedSubjectCodes(String username) {
+        return passedSubjectRepository.findByUsernameAndGradeNot(username, EGrade.F).stream()
+                .map(PassedSubjectEntity::getSubject)
+                .collect(Collectors.toSet());
     }
 
-    public void deletePassedSubject(String username, Long id) {
-        var entity = passedSubjectRepository.findById(id);
-        if (entity.isEmpty()) {
-            throw ExceptionFactory.resourceNotFound(PassedSubjectEntity.class, id.toString());
-        }
-        if (!entity.get().getUsername().equals(username)) {
-            throw ExceptionFactory.resourceIsNotYours();
-        }
-        passedSubjectRepository.delete(entity.get());
+    /** All grades of a student, also the failed ones. */
+    public List<PassedSubject> getGradedSubjects(String username) {
+        var grades = passedSubjectRepository.findByUsernameOrderByGradeScoreAsc(username);
+        var names = subjectRepository.findAllById(grades.stream().map(PassedSubjectEntity::getSubject).toList())
+                .stream().collect(Collectors.toMap(SubjectEntity::getCode, SubjectEntity::getName));
+        return grades.stream().map(grade -> toModel(grade, names.get(grade.getSubject()))).toList();
     }
 
-    public PassedSubject updatePassedSubject(Long id, PassedSubject passedSubject) {
-        var entity = passedSubjectRepository.findById(id);
-        if (entity.isEmpty()) {
-            throw ExceptionFactory.resourceNotFound(PassedSubjectEntity.class, id.toString());
-        }
-        if (!entity.get().getUsername().equals(passedSubject.getUsername())) {
-            throw ExceptionFactory.resourceIsNotYours();
-        }
-        var newEntity = passedSubjectMapper.modelToEntity(passedSubject);
-        newEntity.setId(entity.get().getId());
-        return passedSubjectMapper.entityToModel(passedSubjectRepository.save(newEntity));
-    }
-
-    public List<PassedSubject> getPassedSubjects(String username) {
-        var cache = cacheManager.getCache("subjects");
-        if (cache == null) {
-            throw ExceptionFactory.resourceNotFound(Cache.class, "subjects");
-        }
-        var lst = passedSubjectRepository.findByUsernameOrderByGradeScoreAsc(username).stream().map(passedSubjectMapper::entityToModel).toList();
-        lst.forEach(
-                subject -> subject.setSubjectName(((Subject) (cache.get(subject.getSubject()).get())).getName())
-        );
-        return lst;
-    }
-
-    public PassedSubject createPassedSubject(PassedSubject passedSubject) {
-        var lst = passedSubjectRepository.findByUsernameOrderByGradeScoreAsc(
-                passedSubject.getUsername()).stream().map(PassedSubjectEntity::getSubject).toList();
-
-        if (lst.contains(passedSubject.getSubject())) {
+    @Transactional
+    public PassedSubject createPassedSubject(String username, String subjectCode, int score) {
+        SubjectEntity subject = subjectRepository.findById(subjectCode).orElseThrow(ExceptionFactory::subjectNotFound);
+        if (passedSubjectRepository.existsByUsernameAndSubject(username, subjectCode)) {
             throw ExceptionFactory.resourceAlreadyExist();
         }
-
-        var cache = cacheManager.getCache("subjects");
-        if (cache.get(passedSubject.getSubject()) == null) {
-            throw ExceptionFactory.resourceNotFound(PassedSubject.class, passedSubject.getSubject());
-        }
-
-        passedSubject.setGrade(convertToEGrade(passedSubject.getGradeScore()));
-        var res = passedSubjectMapper.entityToModel(passedSubjectRepository.save(passedSubjectMapper.modelToEntity(passedSubject)));
-        res.setSubjectName(((Subject) (cache.get(res.getSubject()).get())).getName());
-        return res;
+        var entity = passedSubjectRepository.save(
+                new PassedSubjectEntity(username, subjectCode, EGrade.fromScore(score), score));
+        return toModel(entity, subject.getName());
     }
 
-    private EGrade convertToEGrade(Integer numericalGrade) {
-        if (numericalGrade > 100 || numericalGrade < 0) {
-            throw ExceptionFactory.numberIsNotValid();
+    @Transactional
+    public PassedSubject updateGrade(String username, Long id, int score) {
+        PassedSubjectEntity entity = findOwn(username, id);
+        entity.setGradeScore(score);
+        entity.setGrade(EGrade.fromScore(score));
+        return toModel(entity, subjectRepository.findById(entity.getSubject()).map(SubjectEntity::getName).orElse(null));
+    }
+
+    @Transactional
+    public void deletePassedSubject(String username, Long id) {
+        passedSubjectRepository.delete(findOwn(username, id));
+    }
+
+    private PassedSubjectEntity findOwn(String username, Long id) {
+        PassedSubjectEntity entity = passedSubjectRepository.findById(id)
+                .orElseThrow(() -> ExceptionFactory.resourceNotFound(PassedSubject.class, id.toString()));
+        if (!entity.getUsername().equals(username)) {
+            throw ExceptionFactory.resourceIsNotYours();
         }
-        if (numericalGrade >= 91) {
-            return EGrade.A;
-        } else if (numericalGrade >= 81) {
-            return EGrade.B;
-        } else if (numericalGrade >= 71) {
-            return EGrade.C;
-        } else if (numericalGrade >= 61) {
-            return EGrade.D;
-        } else if (numericalGrade >= 51) {
-            return EGrade.E;
-        } else {
-            return EGrade.F;
-        }
+        return entity;
+    }
+
+    private PassedSubject toModel(PassedSubjectEntity entity, String subjectName) {
+        PassedSubject model = mapper.entityToModel(entity);
+        model.setSubjectName(subjectName);
+        return model;
     }
 }

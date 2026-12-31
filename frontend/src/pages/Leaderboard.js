@@ -1,15 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import {useNavigate} from 'react-router-dom';
+import api from '../api';
 import '../styles/Leaderboard.css';
 
 const Leaderboard = () => {
+    const navigate = useNavigate();
     const [users, setUsers] = useState([]);
 
     useEffect(() => {
         const fetchLeaderboard = async () => {
             try {
-                const response = await axios.get('http://localhost:8081/api/user-score/all');
-                setUsers(response.data.sort((a, b) => b.score - a.score)); // Sort users based on score in descending order
+                const response = await api.get('/user-score/all');
+                setUsers(response.data);
             } catch (error) {
                 console.error('Error fetching leaderboard:', error);
             }
@@ -19,7 +21,7 @@ const Leaderboard = () => {
     }, []);
 
     const routeChange = () => {
-        window.location.href = 'http://localhost:3000/homepage';
+        navigate('/homepage');
     }
 
     return (

@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-@CrossOrigin(origins = "http://localhost:3000")
 @RestController
 @RequestMapping("/api/prerequisites")
 public class PrerequisiteController {
@@ -25,20 +24,4 @@ public class PrerequisiteController {
     public List<PrerequisiteDTO> getPrerequisiteById(@PathVariable String subject) {
         return prerequisiteService.getPrerequisiteBySubject(subject).stream().map(prerequisiteMapper::modelToDto).toList();
     }
-
-//    @PostMapping
-//    public PrerequisiteDTO createPrerequisite(@RequestBody PrerequisiteDTO prerequisiteDTO) {
-//        return prerequisiteService.createPrerequisite(prerequisiteDTO);
-//    }
-//
-//    @PutMapping("/{id}")
-//    public ResponseEntity<Void> updatePrerequisite(@PathVariable Long id, @RequestBody PrerequisiteDTO prerequisiteDTO) {
-//        prerequisiteService.updatePrerequisite(id, prerequisiteDTO);
-//        return ResponseEntity.ok().build();
-//    }
-//
-//    @DeleteMapping("/{id}")
-//    public void deletePrerequisite(@PathVariable Long id) {
-//        prerequisiteService.deletePrerequisite(id);
-//    }
 }

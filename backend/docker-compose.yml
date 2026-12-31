@@ -1,33 +1,15 @@
-version: '3.8'
-
 services:
   postgres:
-    image: postgres:latest
-    container_name: my-postgres-container
+    image: postgres:16-alpine
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     environment:
-      POSTGRES_DB: mydatabase
-      POSTGRES_USER: myusername
-      POSTGRES_PASSWORD: mypassword
+      POSTGRES_DB: coursewhisperer
+      POSTGRES_USER: coursewhisperer
+      # Local development only
+      POSTGRES_PASSWORD: coursewhisperer
     volumes:
-      - postgres-data:/var/lib/postgresql/data
-
-  keycloak:
-    image: quay.io/keycloak/keycloak:latest
-    depends_on:
-      - postgres
-    environment:
-      - KC_DB=postgres
-      - KC_DB_USERNAME=myusername
-      - KC_DB_PASSWORD=mypassword
-      - KC_DB_URL=jdbc:postgresql://postgres:5432/postgres
-      - KEYCLOAK_ADMIN=admin
-      - KEYCLOAK_ADMIN_PASSWORD=admin
-    ports:
-      - "8080:8080"
-    command:
-      - start-dev
+      - course-whisperer-data:/var/lib/postgresql/data
 
 volumes:
-  postgres-data:
+  course-whisperer-data:

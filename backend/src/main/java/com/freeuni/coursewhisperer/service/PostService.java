@@ -1,15 +1,19 @@
 package com.freeuni.coursewhisperer.service;
 
-import com.freeuni.coursewhisperer.data.api.dto.CommentDTO;
-import com.freeuni.coursewhisperer.data.api.dto.PostDTO;
+import com.freeuni.coursewhisperer.data.entity.PostEntity;
+import com.freeuni.coursewhisperer.data.entity.PostVoteEntity;
 import com.freeuni.coursewhisperer.data.enums.EPostType;
 import com.freeuni.coursewhisperer.data.enums.EPostVote;
-import com.freeuni.coursewhisperer.data.mapper.CommentMapper;
 import com.freeuni.coursewhisperer.data.mapper.PostMapper;
 import com.freeuni.coursewhisperer.data.model.Comment;
 import com.freeuni.coursewhisperer.data.model.Post;
+import com.freeuni.coursewhisperer.exception.ExceptionFactory;
 import com.freeuni.coursewhisperer.repository.PostRepository;
+import com.freeuni.coursewhisperer.repository.PostVoteRepository;
+import com.freeuni.coursewhisperer.repository.UserScoreRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 
@@ -17,18 +21,21 @@ import java.util.List;
 public class PostService {
 
     private final PostRepository postRepository;
+    private final PostVoteRepository postVoteRepository;
+    private final UserScoreRepository userScoreRepository;
     private final CommentService commentService;
     private final PostMapper postMapper;
 
-    private final CommentMapper commentMapper;
-
     public PostService(PostRepository postRepository,
+                       PostVoteRepository postVoteRepository,
+                       UserScoreRepository userScoreRepository,
                        CommentService commentService,
-                       PostMapper postMapper, CommentMapper commentMapper) {
+                       PostMapper postMapper) {
         this.postRepository = postRepository;
+        this.postVoteRepository = postVoteRepository;
+        this.userScoreRepository = userScoreRepository;
         this.commentService = commentService;
         this.postMapper = postMapper;
-        this.commentMapper = commentMapper;
     }
 
     public List<Post> getPosts() {
@@ -36,63 +43,93 @@ public class PostService {
     }
 
     public List<Post> searchPosts(String username, String subject, EPostType type) {
-        var res = postRepository.searchPosts(username, subject, type);
-        return res.stream().map(postMapper::entityToModel).toList();
+        return postRepository.searchPosts(username, subject, type).stream().map(postMapper::entityToModel).toList();
     }
 
-    public synchronized PostDTO createPost(Post post) {
-        post.setUpVote(0);
-        post.setDownVote(0);
-        var postEntity = postMapper.modelToEntity(post);
-        var res = postRepository.save(postEntity);
-        return postMapper.modelToDto(postMapper.entityToModel(res));
+    public Post createPost(String username, Post post) {
+        PostEntity entity = PostEntity.builder()
+                .username(username)
+                .subject(post.getSubject())
+                .content(post.getContent())
+                .type(post.getType())
+                .build();
+        return postMapper.entityToModel(postRepository.save(entity));
     }
 
-    public synchronized Post updatePost(String username, Long id, String content) {
-        var postEntity = postRepository.findById(id).get(); // TODO exception
-        postEntity.setContent(content);
-        return postMapper.entityToModel(postRepository.save(postEntity));
+    @Transactional
+    public Post updateContent(String username, Long id, String content) {
+        if (!StringUtils.hasText(content)) {
+            throw ExceptionFactory.postIsEmpty();
+        }
+        PostEntity post = findOwnPost(username, id);
+        post.setContent(content);
+        return postMapper.entityToModel(post);
     }
 
-    public synchronized Post updatePost(String username, Long id, EPostVote vote) {
-        var postEntity = postRepository.findById(id).get();
-        if (vote == EPostVote.UPVOTE) {
-            if (postEntity.getUpVoters() != null && postEntity.getUpVoters().contains(username)) {
-                postEntity.setUpVote(postEntity.getUpVote() - 1);
-                postEntity.setUpVoters(postEntity.getUpVoters().replace("," + username, ""));
-            } else {
-                postEntity.setUpVote(postEntity.getUpVote() + 1);
-                postEntity.setUpVoters(
-                        postEntity.getUpVoters() == null ? "," + username :
-                                postEntity.getUpVoters() + "," + username);
-            }
+    /**
+     * Voting twice in the same way takes the vote back. Voting the other way replaces the old vote.
+     * The counters, the vote and the author's score change together or not at all.
+     */
+    @Transactional
+    public Post vote(String username, Long id, EPostVote vote) {
+        PostEntity post = lockPost(id);
+        PostVoteEntity oldVote = postVoteRepository.findByPostIdAndUsername(id, username);
+        int scoreChange = 0;
+
+        if (oldVote != null) {
+            scoreChange -= count(post, oldVote.getVote(), -1);
+        }
+        if (oldVote != null && oldVote.getVote() == vote) {
+            postVoteRepository.delete(oldVote);
         } else {
-            if (postEntity.getUpVoters() != null  && postEntity.getDownVoters().contains(username)) {
-                postEntity.setDownVote(postEntity.getDownVote() - 1);
-                postEntity.setDownVoters(postEntity.getDownVoters().replace("," + username, ""));
+            scoreChange += count(post, vote, 1);
+            if (oldVote == null) {
+                postVoteRepository.save(new PostVoteEntity(id, username, vote));
             } else {
-                postEntity.setDownVote(postEntity.getUpVote() + 1);
-                postEntity.setDownVoters(
-                        postEntity.getDownVoters() == null ? "," + username :
-                                postEntity.getDownVoters() + "," + username);
+                oldVote.setVote(vote);
             }
         }
-        return postMapper.entityToModel(postRepository.save(postEntity));
+        userScoreRepository.addToScore(post.getUsername(), scoreChange);
+        return postMapper.entityToModel(post);
     }
 
-    public synchronized void deletePost(String username, Long id) { // TODO exception
-        commentService.getComments(id).forEach(comment -> {
-            commentService.deleteComment(username, comment.getId());
-        });
-        postRepository.deleteById(id);
+    @Transactional
+    public void deletePost(String username, Long id) {
+        PostEntity post = findOwnPost(username, id);
+        commentService.deleteAllOfPost(id);
+        postRepository.delete(post);
     }
 
-    public synchronized CommentDTO addComment(Long id, String username, String comment) {
-        var postEntity = postMapper.entityToModel(postRepository.findById(id).get());
-        return commentMapper.modelToDto(commentService.createComment(Comment.builder()
-                .post(postEntity.getId())
+    @Transactional
+    public Comment addComment(Long id, String username, String comment) {
+        // The lock stops the post from being deleted while the comment is saved
+        lockPost(id);
+        return commentService.createComment(Comment.builder()
+                .post(id)
                 .username(username)
                 .content(comment)
-                .build()));
+                .build());
+    }
+
+    /** Changes the counter of this kind of vote and returns how many points one such vote is worth. */
+    private static int count(PostEntity post, EPostVote vote, int change) {
+        if (vote == EPostVote.UPVOTE) {
+            post.setUpVote(post.getUpVote() + change);
+            return 1;
+        }
+        post.setDownVote(post.getDownVote() + change);
+        return -1;
+    }
+
+    private PostEntity lockPost(Long id) {
+        return postRepository.findByIdForUpdate(id).orElseThrow(ExceptionFactory::postNotFound);
+    }
+
+    private PostEntity findOwnPost(String username, Long id) {
+        PostEntity post = lockPost(id);
+        if (!post.getUsername().equals(username)) {
+            throw ExceptionFactory.resourceIsNotYours();
+        }
+        return post;
     }
 }
