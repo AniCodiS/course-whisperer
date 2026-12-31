@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import api, {errorMessage, saveLogin} from '../api';
 import '../styles/Auth.css';
 
 const Login = () => {
@@ -8,6 +8,7 @@ const Login = () => {
         username: '',
         password: ''
     });
+    const [error, setError] = useState('');
     const navigate = useNavigate();
 
     const handleInputChange = event => {
@@ -15,31 +16,15 @@ const Login = () => {
         setFormData({ ...formData, [name]: value });
     };
 
-    const handleLoginSuccess = username => {
-        // Store username in localStorage
-        localStorage.setItem('username', username);
-        // Redirect to homepage
-        navigate('/homepage');
-    };
-
     const handleSubmit = async event => {
         event.preventDefault();
+        setError('');
         try {
-            const response = await axios.get('http://localhost:8081/api/user/login', {
-                params: {
-                    username: formData.username,
-                    password: formData.password
-                }
-            });
-
-            if (response.status === 200) {
-                // If login is successful, pass the username to handleLoginSuccess function
-                handleLoginSuccess(formData.username);
-            } else {
-                console.error('Login failed:', response.data);
-            }
+            const response = await api.post('/user/login', formData);
+            saveLogin(response.data);
+            navigate('/homepage');
         } catch (error) {
-            console.error('Error logging in:', error);
+            setError(errorMessage(error));
         }
     };
 
@@ -63,6 +48,7 @@ const Login = () => {
                     value={formData.password}
                     onChange={handleInputChange}
                 />
+                {error && <p className="error">{error}</p>}
                 <button type="submit">Login</button>
             </form>
             <div className="auth-footer">

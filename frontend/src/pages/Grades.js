@@ -1,25 +1,21 @@
 import React, {useEffect, useState} from 'react';
+import {useNavigate} from 'react-router-dom';
 import '../styles/Grades.css';
-import axios from "axios";
+import api, {errorMessage} from '../api';
 
 const Grades = () => {
+    const navigate = useNavigate();
     const [grades, setGrades] = useState([]);
     const [subject, setSubject] = useState("");
     const [gradeScore, setGradeScore] = useState("");
 
-    const username = localStorage.getItem("username")
-
     useEffect(() => {
         const getGrades = async () => {
             try {
-                const response = await axios.get('http://localhost:8081/api/passedSubject/retrieve-subjects', {
-                    params: {
-                        username
-                    }
-                })
+                const response = await api.get('/passedSubject/retrieve-subjects')
                 setGrades(response.data)
             } catch (error) {
-                alert(error.response.data.messageDescription);
+                alert(errorMessage(error));
             }
         }
         getGrades();
@@ -30,8 +26,7 @@ const Grades = () => {
         const pressHandler = async (e) => {
             if (e.key === "Enter" && subject && gradeScore) {
                 try {
-                    const response = await axios.post('http://localhost:8081/api/passedSubject/create-subject', {
-                        username,
+                    const response = await api.post('/passedSubject/create-subject', {
                         subject,
                         gradeScore
                     })
@@ -39,7 +34,7 @@ const Grades = () => {
                     setSubject("")
                     setGradeScore("")
                 } catch (error) {
-                    alert(error.response.data.messageDescription);
+                    alert(errorMessage(error));
                 }
             }
         }
@@ -50,21 +45,17 @@ const Grades = () => {
         }
     }, [subject, gradeScore])
 
-    const handleDeleteRow = async (id, username) => {
+    const handleDeleteRow = async (id) => {
         try {
-            await axios.delete(`http://localhost:8081/api/passedSubject/remove/${id}`, {
-                params: {
-                    username: username
-                }
-            });
+            await api.delete(`/passedSubject/remove/${id}`);
             setGrades(prevGrades => prevGrades.filter(grade => grade.id !== id));
         } catch (error) {
-            alert(error.response.data.messageDescription);
+            alert(errorMessage(error));
         }
     };
 
     const routeChange = () => {
-        window.location.href = 'http://localhost:3000/homepage';
+        navigate('/homepage');
     }
 
     return (
@@ -115,7 +106,7 @@ const Grades = () => {
                         <td style={styles.cell}>{grade.grade}</td>
                         <td style={styles.cell}>{grade.gradeScore}</td>
                         <td style={styles.cell}>
-                            <button onClick={() => handleDeleteRow(grade.id, username)} style={{
+                            <button onClick={() => handleDeleteRow(grade.id)} style={{
                                 backgroundColor: '#2DAA944F',
                                 border: "none",
                                 borderRadius: 32,

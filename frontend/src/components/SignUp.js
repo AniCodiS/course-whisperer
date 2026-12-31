@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import api, {errorMessage, saveLogin} from '../api';
+import {isStrongPassword, PASSWORD_RULES} from '../password';
 import '../styles/Auth.css';
 
 const SignUp = () => {
@@ -14,12 +15,12 @@ const SignUp = () => {
         password: '',
         confirmPassword: ''
     });
-    const [passwordError, setPasswordError] = useState('');
+    const [error, setError] = useState('');
     const navigate = useNavigate();
 
     useEffect(() => {
-        // Reset password error when form data changes
-        setPasswordError('');
+        // Reset the error when form data changes
+        setError('');
     }, [formData]);
 
     const handleInputChange = event => {
@@ -28,21 +29,14 @@ const SignUp = () => {
     };
 
     const validatePassword = () => {
-        const { password } = formData;
-        // Password validation criteria
-        const regexUpperCase = /[A-Z]/;
-        const regexLowerCase = /[a-z]/;
-        const regexSpecialChar = /[!@#$%^&*(),.?":{}|<>]/;
-        if (
-            password.length < 8 ||
-            !regexUpperCase.test(password) ||
-            !regexLowerCase.test(password) ||
-            !regexSpecialChar.test(password)
-        ) {
-            setPasswordError('Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one special character.');
+        if (!isStrongPassword(formData.password)) {
+            setError(PASSWORD_RULES);
             return false;
         }
-        setPasswordError('');
+        if (formData.password !== formData.confirmPassword) {
+            setError('The passwords do not match.');
+            return false;
+        }
         return true;
     };
 
@@ -51,26 +45,15 @@ const SignUp = () => {
         if (!validatePassword()) {
             return;
         }
+        const {username, password, email, firstName, lastName, year, faculty} = formData;
         try {
-            // Create user
-            const userResponse = await axios.post('http://localhost:8081/api/user/create', {
-                email: formData.email,
-                username: formData.username,
-                password: formData.password
-            });
-
-            // Create personal information
-            await axios.post('http://localhost:8081/api/personal-information/create', {
-                firstName: formData.firstName,
-                lastName: formData.lastName,
-                email: formData.email,
-                year: formData.year,
-                faculty: formData.faculty
-            });
-
-            navigate('/');
+            await api.post('/user/create', {email, username, password});
+            const login = await api.post('/user/login', {username, password});
+            saveLogin(login.data);
+            await api.post('/personal-information/me', {firstName, lastName, year: year || null, faculty});
+            navigate('/homepage');
         } catch (error) {
-            console.error('Error signing up:', error);
+            setError(errorMessage(error));
         }
     };
 
@@ -82,6 +65,7 @@ const SignUp = () => {
                 <input
                     type="text"
                     id="firstName"
+                    required
                     name="firstName"
                     value={formData.firstName}
                     onChange={handleInputChange}
@@ -90,6 +74,7 @@ const SignUp = () => {
                 <input
                     type="text"
                     id="lastName"
+                    required
                     name="lastName"
                     value={formData.lastName}
                     onChange={handleInputChange}
@@ -98,13 +83,14 @@ const SignUp = () => {
                 <input
                     type="email"
                     id="email"
+                    required
                     name="email"
                     value={formData.email}
                     onChange={handleInputChange}
                 />
                 <label htmlFor="year">Year:</label>
                 <input
-                    type="text"
+                    type="number"
                     id="year"
                     name="year"
                     value={formData.year}
@@ -122,6 +108,7 @@ const SignUp = () => {
                 <input
                     type="text"
                     id="username"
+                    required
                     name="username"
                     value={formData.username}
                     onChange={handleInputChange}
@@ -134,7 +121,6 @@ const SignUp = () => {
                     value={formData.password}
                     onChange={handleInputChange}
                 />
-                {passwordError && <p className="error">{passwordError}</p>}
                 <label htmlFor="confirmPassword">Confirm Password:</label>
                 <input
                     type="password"
@@ -143,6 +129,7 @@ const SignUp = () => {
                     value={formData.confirmPassword}
                     onChange={handleInputChange}
                 />
+                {error && <p className="error">{error}</p>}
                 <button type="submit">Sign Up</button>
             </form>
             <div className="auth-footer">

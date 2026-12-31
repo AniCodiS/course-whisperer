@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import axios from 'axios';
+import {useNavigate} from 'react-router-dom';
+import api, {errorMessage} from '../api';
 import '../styles/GPACalculator.css';
 
 const GPACalculator = () => {
+    const navigate = useNavigate();
     const [subjects, setSubjects] = useState([]);
     const [selectedSubject, setSelectedSubject] = useState('');
     const [grade, setGrade] = useState('');
@@ -13,7 +14,7 @@ const GPACalculator = () => {
     useEffect(() => {
         const fetchSubjects = async () => {
             try {
-                const response = await axios.get('http://localhost:8081/api/subject/all');
+                const response = await api.get('/subject/all');
                 setSubjects(response.data);
             } catch (error) {
                 console.error('Error fetching subjects:', error);
@@ -50,21 +51,16 @@ const GPACalculator = () => {
                 courses: courses
             };
 
-            const response = await axios.post('http://localhost:8081/api/gpa-calculator/calculate', calculateGPADTO);
+            const response = await api.post('/gpa-calculator/calculate', calculateGPADTO);
 
-            if (response.data.errorMessage) {
-                console.error('Error calculating GPA:', response.data.errorMessage);
-            } else {
-                console.log('GPA Calculation Result:', response.data.gpa);
-                setGpaResult(response.data.gpa);
-            }
+            setGpaResult(response.data.gpa);
         } catch (error) {
-            console.error('Error calculating GPA:', error);
+            alert(errorMessage(error));
         }
     };
 
     const routeChange = () => {
-        window.location.href = 'http://localhost:3000/homepage';
+        navigate('/homepage');
     }
 
     return (
@@ -118,7 +114,7 @@ const GPACalculator = () => {
             </button>
             {gpaResult !== null && (
                 <div>
-                    <h3>GPA Result: {gpaResult}</h3>
+                    <h3>GPA Result: {gpaResult.toFixed(2)}</h3>
                 </div>
             )}
         </div>

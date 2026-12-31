@@ -9,13 +9,14 @@ import studyGroupsImage from '../images/group.png';
 import studentForumImage from '../images/forum.png';
 import leaderboardImage from '../images/medal.png';
 import logoutImage from '../images/logout.png';
+import {clearLogin} from '../api';
 import '../styles/Homepage.css';
 
 const Homepage = () => {
     const navigate = useNavigate();
 
     const handleLogout = () => {
-        localStorage.removeItem('username');
+        clearLogin();
         navigate('/');
     };
 

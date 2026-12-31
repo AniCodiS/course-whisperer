@@ -1,43 +1,27 @@
 import React, {useState, useEffect} from "react";
-import axios from 'axios';
+import {useNavigate} from 'react-router-dom';
+import api, {errorMessage, getUsername} from '../../api';
 import Comments from "../Comments";
 
 const StudentForum = () => {
-    const username = localStorage.getItem("username");
+    const navigate = useNavigate();
+    const username = getUsername();
     const [posts, setPosts] = useState([]);
     const [showAddPost, setShowAddPost] = useState(false);
     const [showComments, setShowComments] = useState(false);
     const [selectedId, setSelectedId] = useState(null);
 
     const getPosts = () => {
-        return axios.get('http://localhost:8081/api/post/all').then((data) => {
+        return api.get('/post/all').then((data) => {
             setPosts(data.data);
         });
     }
-    const vote = (id, voteType) => {
+    const vote = async (id, voteType) => {
         try {
-            axios.put(`http://localhost:8081/api/post/vote/${id}`, null, {
-                params: {
-                    username,
-                    vote: voteType
-                }
-            }).then((response) => {
-                let tempPosts = posts.map(p => {
-                    if (p.id === response.data.id) {
-                        return response.data;
-                    }
-                    return p;
-                });
-                console.log(tempPosts);
-                setPosts(tempPosts);
-            });
-            axios.put(`http://localhost:8081/api/user-score/update/${id}`, null, {
-                params: {
-                    vote: voteType
-                }
-            });
+            const response = await api.put(`/post/vote/${id}`, null, {params: {vote: voteType}});
+            setPosts(prevPosts => prevPosts.map(post => post.id === id ? response.data : post));
         } catch (error) {
-            alert(error.response.data.messageDescription);
+            alert(errorMessage(error));
         }
     }
     useEffect(() => {
@@ -58,8 +42,7 @@ const StudentForum = () => {
 
     const handleSubmit = async () => {
         try {
-            await axios.post('http://localhost:8081/api/post/create', {
-                username,
+            await api.post('/post/create', {
                 subject,
                 type: postType,
                 content,
@@ -70,7 +53,7 @@ const StudentForum = () => {
                 }
             });
         } catch (error) {
-            alert(error.response.data.messageDescription);
+            alert(errorMessage(error));
         }
     }
 
@@ -90,36 +73,26 @@ const StudentForum = () => {
         }
     );
 
-    const handleFilterButton = () => {
+    const handleFilterButton = async () => {
         try {
-            axios.get('http://localhost:8081/api/post/search', {
-                params: {
-                    subject: filterObj.subject,
-                    type: filterObj.type,
-                }
-            }).then((response) => {
-                setPosts(response.data);
-            });
+            const response = await api.get('/post/search', {params: filterObj});
+            setPosts(response.data);
         } catch (error) {
-            alert(error.response.data.messageDescription);
+            alert(errorMessage(error));
         }
     }
 
-    const deletePost = async (id, username) => {
+    const deletePost = async (id) => {
         try {
-            await axios.delete(`http://localhost:8081/api/post/delete/${id}`, {
-                params: {
-                    username: username
-                }
-            });
+            await api.delete(`/post/delete/${id}`);
             setPosts(prevPosts => prevPosts.filter(post => post.id !== id));
         } catch (error) {
-            alert(error.response.data.messageDescription);
+            alert(errorMessage(error));
         }
     };
 
     const routeChange = () => {
-        window.location.href = 'http://localhost:3000/homepage';
+        navigate('/homepage');
     }
 
     const handleToggleComments = (item) => {
@@ -190,7 +163,7 @@ const StudentForum = () => {
                             value={filterObj.type}
                             onChange={(e) => setFilterObj({type: e.target.value, subject: filterObj.subject})}>
                         {postTypes.map(type => (
-                            <option value={type.value}>{type.name}</option>
+                            <option key={type.value} value={type.value}>{type.name}</option>
                         ))}
                     </select>
                     <button onClick={handleFilterButton} style={{
@@ -264,7 +237,7 @@ const StudentForum = () => {
                             outline: 'none'
                         }} value={postType} onChange={(e) => setPostType(e.target.value)}>
                             {postTypes.map(type => (
-                                <option value={type.value}>{type.name}</option>
+                                <option key={type.value} value={type.value}>{type.name}</option>
                             ))}
                         </select>
                         <button style={{
@@ -312,7 +285,7 @@ const StudentForum = () => {
                 flexDirection: "column",
             }}>
                 {posts.map(a => (
-                    <div style={{
+                    <div key={a.id} style={{
                         padding: 15,
                         marginBottom: 16,
                         display: "flex",
@@ -344,7 +317,7 @@ const StudentForum = () => {
                             <div style={{display: "flex", gap: 8}}>
                                 {
                                     username === a.username &&
-                                    <button onClick={() => deletePost(a.id, username)} style={{
+                                    <button onClick={() => deletePost(a.id)} style={{
                                         backgroundColor: '#2DAA944F',
                                         outline: "none",
                                         border: "none",

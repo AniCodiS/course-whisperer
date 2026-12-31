@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
+import api, {errorMessage} from '../api';
+import {isStrongPassword, PASSWORD_RULES} from '../password';
 import '../styles/Auth.css';
 
 const ChangePassword = () => {
@@ -14,29 +15,9 @@ const ChangePassword = () => {
     const [success, setSuccess] = useState(false);
     const navigate = useNavigate();
 
-    const username = localStorage.getItem('username');
-
     const handleInputChange = event => {
         const { name, value } = event.target;
         setFormData({ ...formData, [name]: value });
-    };
-
-    const validatePassword = () => {
-        const { newPassword } = formData;
-        const regexUpperCase = /[A-Z]/;
-        const regexLowerCase = /[a-z]/;
-        const regexSpecialChar = /[!@#$%^&*(),.?":{}|<>]/;
-        if (
-            newPassword.length < 8 ||
-            !regexUpperCase.test(newPassword) ||
-            !regexLowerCase.test(newPassword) ||
-            !regexSpecialChar.test(newPassword)
-        ) {
-            setError('New password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one special character.');
-            return false;
-        }
-        setError('');
-        return true;
     };
 
     const handleSubmit = async event => {
@@ -52,32 +33,27 @@ const ChangePassword = () => {
             return;
         }
 
-        if (!validatePassword()) {
-            setError('Invalid new password. Please try again.');
+        if (!isStrongPassword(formData.newPassword)) {
+            setError(PASSWORD_RULES);
             return;
         }
 
         try {
-            await axios.put(`http://localhost:8081/api/user/${username}/change-password`, {
+            await api.put('/user/me/password', {
                 oldPassword: formData.oldPassword,
                 newPassword: formData.newPassword,
                 confirmNewPassword: formData.confirmPassword
             });
             setSuccess(true);
             setError(null);
-            navigate('/');
         } catch (error) {
-            if (error.response.status === 400) {
-                setError('Incorrect old password. Please try again.');
-            } else {
-                setError(error.response.data);
-            }
+            setError(errorMessage(error));
             setSuccess(false);
         }
     };
 
     const routeChange = () => {
-        window.location.href = 'http://localhost:3000/homepage';
+        navigate('/homepage');
     }
 
     return (

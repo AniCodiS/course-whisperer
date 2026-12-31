@@ -1,20 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import {useNavigate} from 'react-router-dom';
+import api, {errorMessage} from '../api';
 import '../styles/PersonalInformation.css';
 
 const PersonalInformation = () => {
+    const navigate = useNavigate();
     const [personalInfo, setPersonalInfo] = useState(null);
     const [error, setError] = useState(null);
 
     useEffect(() => {
         const fetchPersonalInfo = async () => {
             try {
-                const username = localStorage.getItem('username');
-
-                const response = await axios.get(`http://localhost:8081/api/personal-information/get/${username}`);
+                const response = await api.get('/personal-information/me');
                 setPersonalInfo(response.data);
             } catch (error) {
-                setError(error.message);
+                setError(errorMessage(error));
             }
         };
 
@@ -22,7 +22,7 @@ const PersonalInformation = () => {
     }, []);
 
     const routeChange = () => {
-        window.location.href = 'http://localhost:3000/homepage';
+        navigate('/homepage');
     }
 
     return (
