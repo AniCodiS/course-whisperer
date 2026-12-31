@@ -21,6 +21,7 @@ public interface SubjectMapper extends AbstractMapper<SubjectEntity, Subject, Su
     @Named(value = "modelToDto")
     SubjectDTO modelToDto(Subject subject);
 
+    @Override
     @Named(value = "dtoToModel")
-    Subject modelToDto(SubjectDTO subjectDTO);
+    Subject dtoToModel(SubjectDTO subjectDTO);
 }

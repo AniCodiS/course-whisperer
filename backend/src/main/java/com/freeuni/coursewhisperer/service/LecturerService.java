@@ -12,7 +12,6 @@ import com.freeuni.coursewhisperer.repository.LecturerRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -29,19 +28,14 @@ public class LecturerService {
     }
 
     public List<LecturerResponse> getAllLecturers() {
-        List<LecturerEntity> lecturers = lecturerRepository.findAll();
-        if (lecturers.isEmpty()) {
-            throw ExceptionFactory.NoLecturersPresent();
-        }
-        List<LecturerResponse> lecturerDTOS = new ArrayList<>();
-        for (LecturerEntity lecturer : lecturers) {
-            lecturerDTOS.add(lecturerDTOResponseMapper.modelToDto(lecturerDTOResponseMapper.entityToModel(lecturer)));
-        }
-        return lecturerDTOS;
+        return lecturerRepository.findAll().stream()
+                .map(lecturerDTOResponseMapper::entityToModel)
+                .map(lecturerDTOResponseMapper::modelToDto)
+                .toList();
     }
 
     public LecturerResponse getLecturerByEmail(String email) {
-        if (!lecturerRepository.existsByEmail(email)) {
+        if (lecturerRepository.existsByEmail(email)) {
             return lecturerDTOResponseMapper.modelToDto(lecturerDTOResponseMapper.entityToModel(lecturerRepository.findByEmail(email)));
         }
         throw ExceptionFactory.LecturerNotFound();
@@ -77,6 +71,7 @@ public class LecturerService {
     public void deleteLecturer(String email) {
         if (lecturerRepository.existsByEmail(email)) {
             lecturerRepository.deleteByEmail(email);
+            return;
         }
         throw ExceptionFactory.LecturerNotFound();
     }

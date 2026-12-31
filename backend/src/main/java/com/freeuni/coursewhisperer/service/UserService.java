@@ -1,154 +1,141 @@
 package com.freeuni.coursewhisperer.service;
 
-import com.freeuni.coursewhisperer.data.api.dto.*;
-import com.freeuni.coursewhisperer.data.mapper.UpdateUserMapper;
-import com.freeuni.coursewhisperer.data.mapper.UpdatedUserMapper;
-import com.freeuni.coursewhisperer.data.mapper.UserMapper;
+import com.freeuni.coursewhisperer.data.api.dto.ChangePasswordDTO;
+import com.freeuni.coursewhisperer.data.api.dto.UpdateUserDTO;
+import com.freeuni.coursewhisperer.data.api.dto.UserDTO;
+import com.freeuni.coursewhisperer.data.api.dto.UserResponse;
+import com.freeuni.coursewhisperer.data.entity.PersonalInformationEntity;
 import com.freeuni.coursewhisperer.data.entity.UserEntity;
+import com.freeuni.coursewhisperer.data.entity.UserScoreEntity;
 import com.freeuni.coursewhisperer.data.mapper.UserResponseMapper;
 import com.freeuni.coursewhisperer.exception.ExceptionFactory;
+import com.freeuni.coursewhisperer.repository.PassedSubjectRepository;
+import com.freeuni.coursewhisperer.repository.PersonalInformationRepository;
 import com.freeuni.coursewhisperer.repository.UserRepository;
-import jakarta.transaction.Transactional;
-import org.apache.catalina.User;
+import com.freeuni.coursewhisperer.repository.UserScoreRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @Service
 public class UserService {
 
+    private static final int MIN_PASSWORD_LENGTH = 8;
+    // BCrypt can't hash more than this
+    private static final int MAX_PASSWORD_BYTES = 72;
+
     private final UserRepository userRepository;
+    private final PersonalInformationRepository personalInformationRepository;
+    private final UserScoreRepository userScoreRepository;
+    private final PassedSubjectRepository passedSubjectRepository;
+    private final StudyGroupMemberService studyGroupMemberService;
+    private final PasswordEncoder passwordEncoder;
+    private final UserResponseMapper mapper;
 
-    private final UserMapper mapper;
-
-    private final UpdateUserMapper updateMapper;
-
-    private final UpdatedUserMapper updatedUserMapper;
-
-    private final UserResponseMapper userResponseMapper;
-
-    public UserService(UserRepository userRepository, UserMapper mapper, UpdateUserMapper updateMapper, UpdatedUserMapper updatedUserMapper, UserResponseMapper userResponseMapper) {
+    public UserService(UserRepository userRepository,
+                       PersonalInformationRepository personalInformationRepository,
+                       UserScoreRepository userScoreRepository,
+                       PassedSubjectRepository passedSubjectRepository,
+                       StudyGroupMemberService studyGroupMemberService,
+                       PasswordEncoder passwordEncoder,
+                       UserResponseMapper mapper) {
         this.userRepository = userRepository;
+        this.personalInformationRepository = personalInformationRepository;
+        this.userScoreRepository = userScoreRepository;
+        this.passedSubjectRepository = passedSubjectRepository;
+        this.studyGroupMemberService = studyGroupMemberService;
+        this.passwordEncoder = passwordEncoder;
         this.mapper = mapper;
-        this.updateMapper = updateMapper;
-        this.updatedUserMapper = updatedUserMapper;
-        this.userResponseMapper = userResponseMapper;
     }
 
     public List<UserResponse> getAllUsers() {
-        List<UserResponse> userResponses = new ArrayList<>();
-        List<UserEntity> users = userRepository.findAll();
-        if (users.isEmpty()) {
-            throw ExceptionFactory.NoUsersPresent();
-        }
-        for (UserEntity user : users) {
-            userResponses.add(userResponseMapper.modelToDto(userResponseMapper.entityToModel(user)));
-        }
-        return userResponses;
+        return userRepository.findAll().stream().map(mapper::toResponse).toList();
     }
 
     public UserResponse getUserByUsername(String username) {
-        if (userRepository.existsByUsername(username)) {
-            return userResponseMapper.modelToDto(userResponseMapper.entityToModel(userRepository.findByUsername(username)));
-        }
-        throw ExceptionFactory.UserNotFound();
+        return mapper.toResponse(findUser(username));
     }
 
+    @Transactional
     public UserResponse createUser(UserDTO userDTO) {
-        if (!isValidPassword(userDTO.getPassword())) {
-            throw ExceptionFactory.NotValidPassword();
-        }
-        String newUsername = userDTO.getUsername();
-        String newEmail = userDTO.getEmail();
-        if (userRepository.existsByUsername(newUsername)) {
+        checkPassword(userDTO.getPassword());
+        if (userRepository.existsByUsername(userDTO.getUsername())) {
             throw ExceptionFactory.UsernameAlreadyExists();
         }
-        if (userRepository.existsByEmail(newEmail)) {
+        if (userRepository.existsByEmail(userDTO.getEmail())) {
             throw ExceptionFactory.EmailAlreadyExists();
         }
-        UserResponse userResponse = new UserResponse();
-        UserEntity createdUser = userRepository.save(mapper.modelToEntity(mapper.dtoToModel(userDTO)));
-        userResponse.setEmail(createdUser.getEmail());
-        userResponse.setUsername(createdUser.getUsername());
-        userResponse.setPassword(createdUser.getPassword());
-        return userResponse;
+        UserEntity user = new UserEntity();
+        user.setEmail(userDTO.getEmail());
+        user.setUsername(userDTO.getUsername());
+        user.setPassword(passwordEncoder.encode(userDTO.getPassword()));
+        userRepository.save(user);
+        // Everyone starts on the leaderboard with 0 points
+        userScoreRepository.save(new UserScoreEntity(user.getUsername(), 0));
+        return mapper.toResponse(user);
     }
 
-    private boolean isValidPassword(String password) {
-        if (password.length() < 8) {
-            return false;
+    @Transactional
+    public UserResponse updateUser(String username, UpdateUserDTO updateUserDTO) {
+        UserEntity user = findUser(username);
+        String email = updateUserDTO.getEmail();
+        if (email.equals(user.getEmail())) {
+            return mapper.toResponse(user);
         }
-
-        boolean hasUppercase = false;
-        boolean hasLowercase = false;
-        boolean hasDigit = false;
-        boolean hasSpecialChar = false;
-
-        for (char ch : password.toCharArray()) {
-            if (Character.isUpperCase(ch)) {
-                hasUppercase = true;
-            } else if (Character.isLowerCase(ch)) {
-                hasLowercase = true;
-            } else if (Character.isDigit(ch)) {
-                hasDigit = true;
-            } else {
-                switch (ch) {
-                    case '!':
-                    case '@':
-                    case '#':
-                    case '$':
-                    case '%':
-                    case '^':
-                    case '&':
-                    case '*':
-                        hasSpecialChar = true;
-                        break;
-                    default:
-                        break;
-                }
-            }
+        if (userRepository.existsByEmail(email)) {
+            throw ExceptionFactory.EmailAlreadyExists();
         }
-        return hasUppercase && hasLowercase && hasDigit && hasSpecialChar;
+        user.setEmail(email);
+        PersonalInformationEntity information = personalInformationRepository.findByUserUsername(username);
+        if (information != null) {
+            information.setEmail(email);
+        }
+        return mapper.toResponse(user);
     }
 
-    public UpdatedUserDTO updateUser(String username, UpdateUserDTO updateUserDTO) {
-        if (userRepository.existsByUsername(username)) {
-            UserEntity userEntity = updateMapper.modelToEntity(updateMapper.dtoToModel(updateUserDTO));
-            userEntity.setId(userRepository.findByUsername(username).getId());
-            userEntity.setPassword(userRepository.findByUsername(username).getPassword());
-            return updatedUserMapper.modelToDto(updatedUserMapper.entityToModel(userRepository.save(userEntity)));
+    @Transactional
+    public void changePassword(String username, ChangePasswordDTO changePasswordDTO) {
+        UserEntity user = findUser(username);
+        if (!passwordEncoder.matches(changePasswordDTO.getOldPassword(), user.getPassword())) {
+            throw ExceptionFactory.OldPasswordDoesNotMatch();
         }
-        throw ExceptionFactory.UserNotFound();
-    }
-
-    public String changePassword(String username, ChangePasswordDTO changePasswordDTO) {
-        String oldPassword = changePasswordDTO.getOldPassword();
-        String newPassword = changePasswordDTO.getNewPassword();
-        String confirmNewPassword = changePasswordDTO.getConfirmNewPassword();
-        if (userRepository.existsByUsername(username)) {
-            UserEntity userEntity = userRepository.findByUsername(username);
-            if (userEntity.getPassword().equals(oldPassword)) {
-                if (!newPassword.equals(confirmNewPassword)) {
-                    throw ExceptionFactory.PasswordsDoNotMatch();
-                }
-                userEntity.setPassword(newPassword);
-                userRepository.save(userEntity);
-                return "Password changed successfully!";
-            } else {
-                throw ExceptionFactory.OldPasswordDoesNotMatch();
-            }
-        } else {
-            throw ExceptionFactory.UserNotFound();
+        if (!changePasswordDTO.getNewPassword().equals(changePasswordDTO.getConfirmNewPassword())) {
+            throw ExceptionFactory.PasswordsDoNotMatch();
         }
+        checkPassword(changePasswordDTO.getNewPassword());
+        user.setPassword(passwordEncoder.encode(changePasswordDTO.getNewPassword()));
     }
 
     @Transactional
     public void deleteUser(String username) {
-        if (userRepository.existsByUsername(username)) {
-            userRepository.deleteByUsername(username);
-        } else {
+        UserEntity user = findUser(username);
+        studyGroupMemberService.leaveAllGroups(username);
+        personalInformationRepository.deleteByUserUsername(username);
+        userScoreRepository.deleteByUsername(username);
+        passedSubjectRepository.deleteByUsername(username);
+        userRepository.delete(user);
+    }
+
+    private UserEntity findUser(String username) {
+        UserEntity user = userRepository.findByUsername(username);
+        if (user == null) {
             throw ExceptionFactory.UserNotFound();
+        }
+        return user;
+    }
+
+    private static void checkPassword(String password) {
+        boolean valid = password.length() >= MIN_PASSWORD_LENGTH
+                && password.getBytes(StandardCharsets.UTF_8).length <= MAX_PASSWORD_BYTES
+                && password.chars().anyMatch(Character::isUpperCase)
+                && password.chars().anyMatch(Character::isLowerCase)
+                && password.chars().anyMatch(Character::isDigit)
+                && password.chars().anyMatch(ch -> !Character.isLetterOrDigit(ch) && !Character.isWhitespace(ch));
+        if (!valid) {
+            throw ExceptionFactory.NotValidPassword();
         }
     }
 }

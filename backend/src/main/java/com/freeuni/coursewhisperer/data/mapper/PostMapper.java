@@ -21,6 +21,7 @@ public interface PostMapper extends AbstractMapper<PostEntity, Post, PostDTO> {
     @Named(value = "modelToDto")
     PostDTO modelToDto(Post post);
 
+    @Override
     @Named(value = "dtoToModel")
-    Post modelToDto(PostDTO postDTO);
+    Post dtoToModel(PostDTO postDTO);
 }

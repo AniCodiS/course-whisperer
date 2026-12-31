@@ -12,7 +12,7 @@ import java.util.List;
 @Service
 public class GPACalculatorService {
 
-    private SubjectRepository subjectRepository;
+    private final SubjectRepository subjectRepository;
 
     public GPACalculatorService(SubjectRepository subjectRepository) {
         this.subjectRepository = subjectRepository;
@@ -31,11 +31,14 @@ public class GPACalculatorService {
         if (courses == null || courses.isEmpty()) {
             throw ExceptionFactory.GPACoursesEmpty();
         }
-        Double totalGradePoints = 0.0;
+        double totalGradePoints = 0.0;
         int totalCreditHours = 0;
         // Iterate through each course
         for (Course course : courses) {
             SubjectEntity subject = subjectRepository.findByName(course.getSubjectName());
+            if (subject == null) {
+                throw ExceptionFactory.subjectNotFound();
+            }
             int creditHours = subject.getCreditScore();
             String grade = course.getGrade();
             totalGradePoints += calculateCourseGradePoints(creditHours, grade);
@@ -44,7 +47,10 @@ public class GPACalculatorService {
         return totalCreditHours > 0 ? totalGradePoints / totalCreditHours : 0.0;
     }
 
-    public Double calculateCourseGradePoints(int creditHours, String grade) {
+    private double calculateCourseGradePoints(int creditHours, String grade) {
+        if (grade == null) {
+            throw ExceptionFactory.gradeIsNotValid();
+        }
         return switch (grade) {
             case "A" -> COEFFICIENT_A * creditHours;
             case "B" -> COEFFICIENT_B * creditHours;
@@ -52,7 +58,7 @@ public class GPACalculatorService {
             case "D" -> COEFFICIENT_D * creditHours;
             case "E" -> COEFFICIENT_E * creditHours;
             case "F" -> COEFFICIENT_F * creditHours;
-            default -> 0.0; // Handle unknown grades
+            default -> throw ExceptionFactory.gradeIsNotValid();
         };
     }
 }

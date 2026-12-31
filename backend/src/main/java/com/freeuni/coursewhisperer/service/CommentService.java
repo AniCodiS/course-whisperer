@@ -23,7 +23,7 @@ public class CommentService extends AbstractService<CommentEntity, Long, Comment
         this.commentMapper = commentMapper;
     }
 
-    public synchronized Comment createComment(Comment comment) {
+    public Comment createComment(Comment comment) {
         if (!StringUtils.hasText(comment.getContent())) {
             throw ExceptionFactory.commentIsEmpty();
         }
@@ -35,20 +35,28 @@ public class CommentService extends AbstractService<CommentEntity, Long, Comment
         return commentRepository.getAllByPostId(postId).stream().map(commentMapper::entityToModel).toList();
     }
 
-    public synchronized Comment updateComment(Long id, Comment comment) {
-        var entity = commentRepository.findById(id).get();
-        if (!entity.getUsername().equals(comment.getUsername())) {
-            throw ExceptionFactory.commentIsNotYours();
+    public Comment updateComment(String username, Long id, String content) {
+        if (!StringUtils.hasText(content)) {
+            throw ExceptionFactory.commentIsEmpty();
         }
-        entity.setContent(comment.getContent());
+        var entity = findOwnComment(username, id);
+        entity.setContent(content);
         return commentMapper.entityToModel(commentRepository.save(entity));
     }
 
-    public synchronized void deleteComment(String username, Long id) {
-        var entity = commentRepository.findById(id).get();
-//        if (!entity.getUsername().equals(username)) {
-//            throw ExceptionFactory.commentIsNotYours();
-//        }
-        commentRepository.delete(entity);
+    public void deleteComment(String username, Long id) {
+        commentRepository.delete(findOwnComment(username, id));
+    }
+
+    public void deleteAllOfPost(Long postId) {
+        commentRepository.deleteByPostId(postId);
+    }
+
+    private CommentEntity findOwnComment(String username, Long id) {
+        var entity = commentRepository.findById(id).orElseThrow(ExceptionFactory::commentNotFound);
+        if (!entity.getUsername().equals(username)) {
+            throw ExceptionFactory.commentIsNotYours();
+        }
+        return entity;
     }
 }
